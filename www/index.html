@@ -1,584 +1,234 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>K1 Menu Overlay</title>
-  <style>
-    :root {
-      --bg: transparent;
-      --panel: rgba(13, 17, 28, 0.86);
-      --border: rgba(56, 189, 248, 0.35);
-      --accent: #38bdf8;
-      --accent-2: #a855f7;
-      --ok: #34d399;
-      --err: #fb7185;
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-      --radius: 20px;
-    }
-
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-      user-select: none;
-    }
-
-    html, body {
-      margin: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: var(--bg);
-      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      color: var(--text);
-    }
-
-    /* Vòng FOV cố định ngay chính giữa màn hình */
-    #fovLayer {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 5;
-      display: none;
-    }
-    #fovRing {
-      position: fixed;
-      left: 50%;
-      top: 50%;
-      width: 180px;
-      height: 180px;
-      transform: translate(-50%, -50%);
-      border-radius: 50%;
-      border: 2px solid var(--accent);
-      box-shadow: 0 0 18px rgba(56, 189, 248, 0.25), inset 0 0 14px rgba(56, 189, 248, 0.08);
-      transition: width 0.08s linear, height 0.08s linear, border-color 0.2s;
-    }
-    #fovCross {
-      position: fixed;
-      left: 50%;
-      top: 50%;
-      width: 14px;
-      height: 14px;
-      transform: translate(-50%, -50%);
-    }
-    #fovCross::before, #fovCross::after {
-      content: "";
-      position: absolute;
-      background: rgba(255, 255, 255, 0.75);
-      border-radius: 999px;
-    }
-    #fovCross::before { left: 6px; top: 0; width: 2px; height: 14px; }
-    #fovCross::after  { top: 6px; left: 0; width: 14px; height: 2px; }
-
-    /* Màn hình nhập Key */
-    #keyScreen {
-      position: fixed;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      background: radial-gradient(circle at 50% 35%, rgba(15, 23, 42, 0.85), rgba(2, 6, 23, 0.96));
-      z-index: 50;
-    }
-    .key-card {
-      width: 100%;
-      max-width: 360px;
-      padding: 22px;
-      border-radius: 24px;
-      background: var(--panel);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      border: 1px solid var(--border);
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-    .key-title {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 18px;
-      font-weight: 800;
-      letter-spacing: 0.4px;
-    }
-    .dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: var(--accent);
-      box-shadow: 0 0 12px var(--accent);
-    }
-    .key-sub {
-      font-size: 12px;
-      color: var(--muted);
-      line-height: 1.45;
-    }
-    .key-input {
-      width: 100%;
-      padding: 13px 15px;
-      border-radius: 15px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.06);
-      color: #fff;
-      font-size: 14px;
-      font-weight: 600;
-      outline: none;
-      letter-spacing: 0.6px;
-    }
-    .key-input:focus {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
-    }
-    .key-actions {
-      display: grid;
-      grid-template-columns: 1fr 1.4fr;
-      gap: 10px;
-    }
-    .btn {
-      padding: 12px 14px;
-      border-radius: 15px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: transform 0.12s, opacity 0.15s;
-    }
-    .btn:active { transform: scale(0.97); }
-    .btn-ghost {
-      background: rgba(255, 255, 255, 0.07);
-      color: var(--text);
-    }
-    .btn-start {
-      border: none;
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
-      color: #fff;
-      box-shadow: 0 10px 26px rgba(56, 189, 248, 0.28);
-    }
-    .key-msg {
-      min-height: 18px;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--err);
-    }
-    .key-msg.ok { color: var(--ok); }
-
-    /* Menu chính sau khi Start */
-    #menuPanel {
-      position: fixed;
-      top: 24px;
-      left: 24px;
-      width: 310px;
-      max-width: calc(100vw - 32px);
-      max-height: calc(100vh - 48px);
-      overflow-y: auto;
-      display: none;
-      flex-direction: column;
-      border-radius: var(--radius);
-      background: var(--panel);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      border: 1px solid var(--border);
-      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.6);
-      z-index: 30;
-    }
-    #menuPanel::-webkit-scrollbar { width: 5px; }
-    #menuPanel::-webkit-scrollbar-thumb {
-      background: rgba(148, 163, 184, 0.3);
-      border-radius: 999px;
-    }
-
-    .panel-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 13px 15px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      background: linear-gradient(90deg, rgba(56, 189, 248, 0.16), rgba(168, 85, 247, 0.14));
-      touch-action: none;
-      cursor: grab;
-    }
-    .panel-head:active { cursor: grabbing; }
-    .head-left {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      font-size: 13px;
-      font-weight: 800;
-    }
-    .head-btns { display: flex; gap: 6px; }
-    .mini-btn {
-      width: 28px;
-      height: 28px;
-      border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.07);
-      color: #fff;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .tabs {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      padding: 10px 12px 0;
-    }
-    .tab {
-      padding: 8px 6px;
-      border-radius: 12px;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      background: rgba(255, 255, 255, 0.04);
-      color: var(--muted);
-      font-size: 11px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .tab.active {
-      color: #fff;
-      border-color: var(--accent);
-      background: linear-gradient(135deg, rgba(56, 189, 248, 0.28), rgba(168, 85, 247, 0.24));
-    }
-
-    .body {
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-    }
-    .pane { display: none; flex-direction: column; gap: 9px; }
-    .pane.active { display: flex; }
-
-    .item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 10px 12px;
-      border-radius: 15px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.07);
-    }
-    .item-txt { display: flex; flex-direction: column; gap: 2px; }
-    .item-txt strong { font-size: 12.5px; }
-    .item-txt small { font-size: 10.5px; color: var(--muted); }
-
-    .switch {
-      position: relative;
-      width: 44px;
-      height: 24px;
-      flex-shrink: 0;
-    }
-    .switch input { opacity: 0; width: 0; height: 0; }
-    .slider {
-      position: absolute;
-      inset: 0;
-      border-radius: 999px;
-      background: rgba(148, 163, 184, 0.3);
-      transition: 0.2s;
-      cursor: pointer;
-    }
-    .slider::before {
-      content: "";
-      position: absolute;
-      width: 18px;
-      height: 18px;
-      left: 3px;
-      top: 3px;
-      border-radius: 50%;
-      background: #fff;
-      transition: 0.2s;
-    }
-    input:checked + .slider {
-      background: linear-gradient(90deg, var(--accent), var(--accent-2));
-    }
-    input:checked + .slider::before { transform: translateX(20px); }
-
-    .range-card {
-      padding: 10px 12px;
-      border-radius: 15px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.07);
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .range-top {
-      display: flex;
-      justify-content: space-between;
-      font-size: 11.5px;
-      color: var(--muted);
-    }
-    .range-top span:last-child { color: var(--accent); font-weight: 700; }
-    input[type="range"] { width: 100%; accent-color: var(--accent); }
-
-    /* Nút nổi mở lại menu khi thu gọn/ẩn */
-    #floatBubble {
-      position: fixed;
-      right: 18px;
-      bottom: 24px;
-      width: 52px;
-      height: 52px;
-      border-radius: 50%;
-      border: 1px solid var(--border);
-      background: linear-gradient(135deg, rgba(56, 189, 248, 0.9), rgba(168, 85, 247, 0.9));
-      color: #fff;
-      font-size: 12px;
-      font-weight: 800;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      z-index: 35;
-      cursor: pointer;
-    }
-
-    .collapsed .tabs,
-    .collapsed .body { display: none; }
-
-    .rgb-anim {
-      animation: rgbBorder 3.5s linear infinite;
-    }
-    @keyframes rgbBorder {
-      0%   { border-color: #38bdf8; }
-      33%  { border-color: #a855f7; }
-      66%  { border-color: #34d399; }
-      100% { border-color: #38bdf8; }
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no">
+<title>K1 ReverbSolo</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{
+  margin:0;padding:0;width:100%;height:100%;
+  background:transparent;overflow:hidden;
+  font-family:system-ui,-apple-system,sans-serif;
+  color:#f8fafc;user-select:none;
+}
+.box{
+  position:fixed;
+  left:12px;
+  top:12px;
+  width:min(320px, calc(100vw - 24px));
+  height:auto;
+  padding:8px;
+  border-radius:12px;
+  background:rgba(13,14,22,.96);
+  border:1px solid rgba(168,60,255,.65);
+  display:flex;flex-direction:column;gap:6px;
+  contain:layout style paint;
+}
+.top{
+  display:flex;align-items:center;justify-content:space-between;gap:5px;
+  font-size:11px;font-weight:700;
+  cursor:grab;
+  touch-action:none;
+}
+.top:active{cursor:grabbing}
+.btns{display:flex;gap:4px}
+button{
+  border:1px solid rgba(255,255,255,.16);background:#221b33;color:#fff;
+  border-radius:6px;padding:4px 7px;font-size:10px;font-weight:700;cursor:pointer;
+}
+button.on{background:#16a34a;border-color:#4ade80}
+button.mon.on{background:#d97706;border-color:#fbbf24}
+.body{display:flex;flex-direction:column;gap:5px}
+.row{background:#171926;border-radius:7px;padding:5px 7px;font-size:10px}
+.rt{display:flex;justify-content:space-between;margin-bottom:2px;color:#cbd5e1}
+.rt b{color:#fff}
+input[type=range]{width:100%;height:14px;margin:0;accent-color:#a83cff}
+.foot{display:flex;justify-content:space-between;font-size:9px;color:#94a3b8}
+</style>
 </head>
 <body>
-  <!-- Vòng FOV giữa màn hình -->
-  <div id="fovLayer">
-    <div id="fovRing"></div>
-    <div id="fovCross"></div>
+<div id="box" class="box">
+  <div id="dragHandle" class="top">
+    <span id="st">☰ REVERSOLO</span>
+    <div class="btns">
+      <button id="micBtn" type="button">Mic</button>
+      <button id="monBtn" class="mon" type="button">Nghe</button>
+      <button id="foldBtn" type="button">▲</button>
+      <button id="closeBtn" type="button">✕</button>
+    </div>
   </div>
 
-  <!-- Panel nhập Key -->
-  <section id="keyScreen">
-    <div class="key-card" id="keyCard">
-      <div class="key-title"><span class="dot"></span>K1 KEY SYSTEM</div>
-      <div class="key-sub">Nhập key hợp lệ rồi bấm <b>Start</b> để mở menu overlay và vòng FOV giữa màn hình.</div>
-      <input id="keyInput" class="key-input" type="text" placeholder="Nhập key (VD: K1-VIP-2026)" autocomplete="off" />
-      <div class="key-actions">
-        <button id="getKeyBtn" class="btn btn-ghost" type="button">Copy Demo</button>
-        <button id="startBtn" class="btn btn-start" type="button">Start</button>
-      </div>
-      <div id="keyMsg" class="key-msg"></div>
-    </div>
-  </section>
+  <div class="body" id="body">
+    <div class="row"><div class="rt"><span>Gain</span><b id="gainV">400×</b></div><input id="gain" type="range" min="1" max="1500" value="400"></div>
+    <div class="row"><div class="rt"><span>Wet (Duck)</span><b id="wetV">1125%</b></div><input id="wet" type="range" min="0" max="450" value="450"></div>
+    <div class="row"><div class="rt"><span>Độ to</span><b id="volV">4500%</b></div><input id="vol" type="range" min="0" max="1800" value="1800"></div>
+    <div class="row"><div class="rt"><span>Decay</span><b id="decV">12.0s</b></div><input id="dec" type="range" min="0.5" max="12" step="0.5" value="12"></div>
+    <div class="foot"><span id="mode">OFF</span><span id="db">-∞ dB</span></div>
+  </div>
+</div>
 
-  <!-- Menu chính -->
-  <aside id="menuPanel">
-    <div id="dragBar" class="panel-head">
-      <div class="head-left"><span class="dot"></span>K1 MENU</div>
-      <div class="head-btns">
-        <button id="collapseBtn" class="mini-btn" title="Thu gọn">—</button>
-        <button id="hideBtn" class="mini-btn" title="Ẩn">×</button>
-      </div>
-    </div>
+<script>
+(function(){
+  const MULT = 2.5, GATE = 0.012;
+  const $ = id => document.getElementById(id);
+  const box = $("box"), handle = $("dragHandle");
 
-    <div class="tabs">
-      <button class="tab active" data-t="esp">ESP</button>
-      <button class="tab" data-t="aim">AimHead</button>
-      <button class="tab" data-t="other">Khác</button>
-    </div>
+  let ctx = null, stream = null, analyser = null, timer = 0;
+  let gainN, convN, boostN, wetN, volN, monN;
+  let monOn = false, speech = false, lastVoice = 0, folded = false;
+  const cfg = { gain: 400, wet: 4.5, vol: 18.0, decay: 12.0 };
 
-    <div class="body">
-      <div class="pane active" data-p="esp">
-        <div class="item">
-          <div class="item-txt"><strong>ESP Box</strong><small>Khung bo mục tiêu</small></div>
-          <label class="switch"><input type="checkbox" id="espBox" checked><span class="slider"></span></label>
-        </div>
-        <div class="item">
-          <div class="item-txt"><strong>ESP Line</strong><small>Đường kẻ chỉ hướng</small></div>
-          <label class="switch"><input type="checkbox" id="espLine" checked><span class="slider"></span></label>
-        </div>
-        <div class="item">
-          <div class="item-txt"><strong>Head Dot</strong><small>Chấm vùng đầu</small></div>
-          <label class="switch"><input type="checkbox" id="espHead" checked><span class="slider"></span></label>
-        </div>
-        <div class="item">
-          <div class="item-txt"><strong>FOV Center</strong><small>Vòng FOV giữa màn hình</small></div>
-          <label class="switch"><input type="checkbox" id="fovToggle" checked><span class="slider"></span></label>
-        </div>
-        <div class="range-card">
-          <div class="range-top"><span>FOV Size</span><span id="fovLabel">180px</span></div>
-          <input id="fovRange" type="range" min="60" max="340" value="180">
-        </div>
-      </div>
+  // Kéo thả thẻ trên trình duyệt / WebView
+  let dragging = false, sx = 0, sy = 0, bx = 12, by = 12;
+  handle.addEventListener("pointerdown", e => {
+    if (e.target.closest("button")) return;
+    dragging = true;
+    sx = e.clientX; sy = e.clientY;
+    const r = box.getBoundingClientRect();
+    bx = r.left; by = r.top;
+    handle.setPointerCapture(e.pointerId);
+  });
+  handle.addEventListener("pointermove", e => {
+    if (!dragging) return;
+    const maxX = Math.max(0, window.innerWidth - box.offsetWidth);
+    const maxY = Math.max(0, window.innerHeight - box.offsetHeight);
+    const nx = Math.min(maxX, Math.max(0, bx + (e.clientX - sx)));
+    const ny = Math.min(maxY, Math.max(0, by + (e.clientY - sy)));
+    box.style.left = nx + "px";
+    box.style.top = ny + "px";
+  });
+  handle.addEventListener("pointerup", () => { dragging = false; });
 
-      <div class="pane" data-p="aim">
-        <div class="item">
-          <div class="item-txt"><strong>AimHead</strong><small>Khóa tâm vùng đầu</small></div>
-          <label class="switch"><input type="checkbox" id="aimHead" checked><span class="slider"></span></label>
-        </div>
-        <div class="item">
-          <div class="item-txt"><strong>Triggerbot</strong><small>Tự kích hoạt khi khớp</small></div>
-          <label class="switch"><input type="checkbox" id="triggerBot"><span class="slider"></span></label>
-        </div>
-        <div class="item">
-          <div class="item-txt"><strong>Recoil Control</strong><small>Giảm giật tâm</small></div>
-          <label class="switch"><input type="checkbox" id="recoilCtrl" checked><span class="slider"></span></label>
-        </div>
-        <div class="range-card">
-          <div class="range-top"><span>Smooth</span><span id="smoothLabel">0.20</span></div>
-          <input id="smoothRange" type="range" min="0.05" max="1" step="0.05" value="0.20">
-        </div>
-      </div>
-
-      <div class="pane" data-p="other">
-        <div class="item">
-          <div class="item-txt"><strong>Radar HUD</strong><small>Bật trạng thái radar</small></div>
-          <label class="switch"><input type="checkbox" id="radarToggle"><span class="slider"></span></label>
-        </div>
-        <div class="item">
-          <div class="item-txt"><strong>RGB Border</strong><small>Viền đổi màu neon</small></div>
-          <label class="switch"><input type="checkbox" id="rgbToggle"><span class="slider"></span></label>
-        </div>
-        <div class="item">
-          <div class="item-txt"><strong>Lock Key</strong><small>Quay lại màn nhập key</small></div>
-          <button id="lockKeyBtn" class="btn btn-ghost" style="padding:7px 12px;font-size:11px;">Lock</button>
-        </div>
-      </div>
-    </div>
-  </aside>
-
-  <button id="floatBubble" type="button">K1</button>
-
-  <script>
-    const VALID_KEYS = ["K1-VIP-2026", "DNG-FREE", "L3AQUL"];
-
-    const keyScreen = document.getElementById("keyScreen");
-    const keyInput = document.getElementById("keyInput");
-    const keyMsg = document.getElementById("keyMsg");
-    const menuPanel = document.getElementById("menuPanel");
-    const fovLayer = document.getElementById("fovLayer");
-    const fovRing = document.getElementById("fovRing");
-    const floatBubble = document.getElementById("floatBubble");
-
-    const fovToggle = document.getElementById("fovToggle");
-    const fovRange = document.getElementById("fovRange");
-    const fovLabel = document.getElementById("fovLabel");
-    const smoothRange = document.getElementById("smoothRange");
-    const smoothLabel = document.getElementById("smoothLabel");
-    const rgbToggle = document.getElementById("rgbToggle");
-
-    // Copy demo key
-    document.getElementById("getKeyBtn").addEventListener("click", async () => {
-      keyInput.value = VALID_KEYS[0];
-      try { await navigator.clipboard.writeText(VALID_KEYS[0]); } catch (_) {}
-      keyMsg.textContent = "Đã điền key demo: " + VALID_KEYS[0];
-      keyMsg.className = "key-msg ok";
-    });
-
-    // Start -> hiện menu + FOV giữa màn hình
-    function openMenu() {
-      keyScreen.style.display = "none";
-      menuPanel.style.display = "flex";
-      floatBubble.style.display = "none";
-      syncFov();
+  function makeImpulse(ac, sec, power = 2.4){
+    const len = Math.max(1, (ac.sampleRate * sec) | 0);
+    const buf = ac.createBuffer(2, len, ac.sampleRate);
+    for(let c = 0; c < 2; c++){
+      const d = buf.getChannelData(c);
+      for(let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, power);
     }
+    return buf;
+  }
 
-    document.getElementById("startBtn").addEventListener("click", () => {
-      const val = keyInput.value.trim().toUpperCase();
-      if (!VALID_KEYS.includes(val)) {
-        keyMsg.textContent = "Key không hợp lệ! Thử: K1-VIP-2026";
-        keyMsg.className = "key-msg";
-        return;
-      }
-      keyMsg.textContent = "Key hợp lệ, đang mở menu...";
-      keyMsg.className = "key-msg ok";
-      setTimeout(openMenu, 180);
-    });
+  function setParam(p, v, tc = 0.03){
+    if(!ctx || !p) return;
+    const t = ctx.currentTime;
+    p.cancelScheduledValues(t);
+    p.setTargetAtTime(v, t, tc);
+  }
 
-    document.getElementById("lockKeyBtn").addEventListener("click", () => {
-      menuPanel.style.display = "none";
-      fovLayer.style.display = "none";
-      floatBubble.style.display = "none";
-      keyScreen.style.display = "flex";
-      keyMsg.textContent = "";
-    });
+  function bridge(fn, data){
+    try{ window.AndroidBridge?.[fn]?.(data ?? ""); }catch(_){}
+  }
 
-    // Tabs
-    document.querySelectorAll(".tab").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
-        document.querySelectorAll(".pane").forEach(p => p.classList.remove("active"));
-        btn.classList.add("active");
-        document.querySelector(`[data-p="${btn.dataset.t}"]`).classList.add("active");
-      });
-    });
+  function sync(){
+    $("gainV").textContent = cfg.gain + "×";
+    $("wetV").textContent = Math.round(cfg.wet * MULT * 100) + "%";
+    $("volV").textContent = Math.round(cfg.vol * MULT * 100) + "%";
+    $("decV").textContent = cfg.decay.toFixed(1) + "s";
 
-    // FOV sync
-    function syncFov() {
-      const size = Number(fovRange.value);
-      fovLabel.textContent = size + "px";
-      fovRing.style.width = size + "px";
-      fovRing.style.height = size + "px";
-      fovLayer.style.display = fovToggle.checked ? "block" : "none";
+    if(!ctx || !gainN) return;
+    setParam(gainN.gain, cfg.gain, 0.02);
+    setParam(volN.gain, cfg.vol * MULT, 0.03);
+    setParam(wetN.gain, speech ? 0 : cfg.wet * MULT, speech ? 0.025 : 0.16);
+    setParam(monN.gain, monOn ? 0.12 : 0, 0.03);
+    bridge("onMicConfig", JSON.stringify(cfg));
+  }
+
+  function tick(){
+    if(!analyser) return;
+    const arr = new Uint8Array(analyser.fftSize);
+    analyser.getByteTimeDomainData(arr);
+    let s = 0;
+    for(let i = 0; i < arr.length; i += 2){
+      const v = (arr[i] - 128) / 128;
+      s += v * v;
     }
-    fovRange.addEventListener("input", syncFov);
-    fovToggle.addEventListener("change", syncFov);
+    const rms = Math.sqrt(s / (arr.length / 2));
+    const now = performance.now();
+    if(rms > GATE){ speech = true; lastVoice = now; }
+    else if(now - lastVoice > 180) speech = false;
 
-    smoothRange.addEventListener("input", () => {
-      smoothLabel.textContent = Number(smoothRange.value).toFixed(2);
-    });
+    setParam(wetN.gain, speech ? 0 : cfg.wet * MULT, speech ? 0.025 : 0.16);
+    $("mode").textContent = speech ? "NÓI · NÉ" : "IM · BUNG";
+    $("db").textContent = (20 * Math.log10(Math.max(rms, 1e-5))).toFixed(1) + " dB";
+  }
 
-    rgbToggle.addEventListener("change", () => {
-      menuPanel.classList.toggle("rgb-anim", rgbToggle.checked);
-      fovRing.classList.toggle("rgb-anim", rgbToggle.checked);
-    });
-
-    // Collapse / Hide / Bubble
-    document.getElementById("collapseBtn").addEventListener("click", () => {
-      menuPanel.classList.toggle("collapsed");
-    });
-    document.getElementById("hideBtn").addEventListener("click", () => {
-      menuPanel.style.display = "none";
-      floatBubble.style.display = "flex";
-    });
-    floatBubble.addEventListener("click", () => {
-      menuPanel.style.display = "flex";
-      floatBubble.style.display = "none";
-    });
-
-    // Drag menu (hỗ trợ cả cảm ứng mobile & chuột)
-    const dragBar = document.getElementById("dragBar");
-    let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
-
-    function startDrag(clientX, clientY) {
-      dragging = true;
-      const rect = menuPanel.getBoundingClientRect();
-      ox = rect.left;
-      oy = rect.top;
-      sx = clientX;
-      sy = clientY;
+  async function toggleMic(){
+    if(stream){
+      clearInterval(timer); timer = 0;
+      stream.getTracks().forEach(t => t.stop());
+      stream = analyser = null;
+      $("micBtn").classList.remove("on");
+      $("mode").textContent = "OFF";
+      return;
     }
-    function moveDrag(clientX, clientY) {
-      if (!dragging) return;
-      const nx = Math.max(8, Math.min(window.innerWidth - menuPanel.offsetWidth - 8, ox + (clientX - sx)));
-      const ny = Math.max(8, Math.min(window.innerHeight - 60, oy + (clientY - sy)));
-      menuPanel.style.left = nx + "px";
-      menuPanel.style.top = ny + "px";
-    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    ctx = ctx || new AC({ latencyHint: "interactive" });
+    if(ctx.state === "suspended") await ctx.resume();
 
-    dragBar.addEventListener("mousedown", e => startDrag(e.clientX, e.clientY));
-    window.addEventListener("mousemove", e => moveDrag(e.clientX, e.clientY));
-    window.addEventListener("mouseup", () => dragging = false);
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+    });
 
-    dragBar.addEventListener("touchstart", e => {
-      const t = e.touches[0];
-      startDrag(t.clientX, t.clientY);
-    }, { passive: true });
-    window.addEventListener("touchmove", e => {
-      if (!dragging) return;
-      const t = e.touches[0];
-      moveDrag(t.clientX, t.clientY);
-    }, { passive: true });
-    window.addEventListener("touchend", () => dragging = false);
-  </script>
+    const src = ctx.createMediaStreamSource(stream);
+    analyser = ctx.createAnalyser(); analyser.fftSize = 512;
+    src.connect(analyser);
+
+    gainN = ctx.createGain();
+    src.connect(gainN);
+
+    convN = ctx.createConvolver();
+    convN.buffer = makeImpulse(ctx, cfg.decay, 2.4);
+
+    boostN = ctx.createBiquadFilter();
+    boostN.type = "peaking";
+    boostN.frequency.value = 1600;
+    boostN.Q.value = 0.7;
+    boostN.gain.value = 10;
+
+    wetN = ctx.createGain(); wetN.gain.value = 0;
+    volN = ctx.createGain(); volN.gain.value = cfg.vol * MULT;
+    monN = ctx.createGain(); monN.gain.value = 0;
+
+    src.connect(convN);
+    convN.connect(boostN);
+    boostN.connect(wetN);
+    wetN.connect(volN);
+
+    gainN.connect(monN);
+    volN.connect(monN);
+    monN.connect(ctx.destination);
+
+    $("micBtn").classList.add("on");
+    sync();
+    timer = setInterval(tick, 110);
+  }
+
+  $("micBtn").onclick = () => toggleMic().catch(() => { $("mode").textContent = "ERR"; });
+  $("monBtn").onclick = () => { monOn = !monOn; $("monBtn").classList.toggle("on", monOn); sync(); };
+  $("foldBtn").onclick = () => {
+    folded = !folded;
+    $("body").style.display = folded ? "none" : "flex";
+    $("foldBtn").textContent = folded ? "▼" : "▲";
+    bridge("toggleCollapse");
+  };
+  $("closeBtn").onclick = () => {
+    box.style.display = "none";
+    bridge("closeMenu");
+  };
+
+  $("gain").oninput = e => { cfg.gain = +e.target.value; sync(); };
+  $("wet").oninput = e => { cfg.wet = +e.target.value / 100; sync(); };
+  $("vol").oninput = e => { cfg.vol = +e.target.value / 100; sync(); };
+  $("dec").oninput = e => {
+    cfg.decay = +e.target.value;
+    if(ctx && convN) convN.buffer = makeImpulse(ctx, cfg.decay, 2.4);
+    sync();
+  };
+
+  sync();
+})();
+</script>
 </body>
 </html>
